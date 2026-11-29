@@ -3,6 +3,7 @@
 // middle shows the spinner or an honest failure, the bottom bar holds the timeline and the
 // controls with their menus, and the info card sits at the top right. It hides itself while
 // playback runs untouched and comes back on any pointer, key or remote input.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { FocusPressable as Pressable } from '../../focus';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, Text } from 'react-native';
@@ -459,7 +460,7 @@ function Chrome({ state, onCaptionInsets }: { state: PlayerChromeState; onCaptio
           testID={state.liveRecoveryNotice ? 'player-live-recovery-notice' : state.versionMessage ? 'player-version-notice' : 'player-quality-notice'}
           style={{ position: 'absolute', top: top + look.size(64), alignSelf: 'center', maxWidth: '80%',
             paddingVertical: look.size(8), paddingHorizontal: look.size(14), borderRadius: look.radiusControl, backgroundColor: look.scrim }}>
-          <Text style={look.text(14, 500, look.ink)}>{state.liveRecoveryNotice || state.versionMessage || state.qualityNotice}</Text>
+          <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={look.text(14, 500, look.ink)}>{state.liveRecoveryNotice || state.versionMessage || state.qualityNotice}</Text>
         </View>
       ) : null}
       {info && !failed ? <InfoCard look={look} view={view} top={top} onLayout={event => {

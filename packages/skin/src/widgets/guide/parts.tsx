@@ -1,6 +1,7 @@
 // Small pieces every Live TV surface draws with: a symbol, a line of text in the guide's type, a
 // pressable that knows its hover and focus, the live badge, a progress bar and a channel logo
 // fitted on its neutral tile.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { GuideRegion, useGuideNavigation } from './focus';
 import type { Focusable } from '../../escape';
 import { FocusPressable as Pressable } from '../../focus';
@@ -52,7 +53,7 @@ export function Line({ look, size, weight = 400, color, lines = 1, tabular, head
   const face = look.font(weight);
   const variant: TextStyle = tabular ? { fontVariant: ['tabular-nums'] } : {};
   return (
-    <Text
+    <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
       {...(heading ? { accessibilityRole: 'header' as const, ...(Platform.OS === 'web' ? { 'aria-level': heading } : {}) } : {})}
       numberOfLines={lines || undefined}
       style={[face, { fontSize: Platform.isTV ? size * 1.3 : size, color: color ?? look.ink }, variant, style]}

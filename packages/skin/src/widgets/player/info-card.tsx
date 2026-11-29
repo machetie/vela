@@ -3,6 +3,7 @@
 // path and dropped frames, then the source → output chain for video and audio (codec, profile, HDR
 // format, frame rate, matching; channels, objects, lossless, passthrough or rendered, MAT). A fact the
 // engine does not report is left out, never guessed.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { BlurView } from 'expo-blur';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { msg } from '@vela/core';
@@ -59,18 +60,18 @@ export function InfoCard({ look, view, top, onLayout }: { look: PlayerLook; view
       <View
         style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: look.size(12) }}
       >
-        <Text
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
           style={[look.text(11, 650, look.inkQuiet), { letterSpacing: look.size(0.9), textTransform: 'uppercase' }]}
         >
           {msg('player.info.bitrate')}
         </Text>
-        <Text style={[look.display(26), { fontVariant: ['tabular-nums'] }]}>{s.bitrate || '–'}</Text>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.display(26), { fontVariant: ['tabular-nums'] }]}>{s.bitrate || '–'}</Text>
       </View>
       {s.throughput ? (
         <View style={{ gap: look.size(8) }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: look.size(12) }}>
-            <Text style={look.text(12, 400, look.inkSecondary)}>{msg('player.info.connection')}</Text>
-            <Text style={[look.text(12), { fontVariant: ['tabular-nums'] }]}>{connection}</Text>
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={look.text(12, 400, look.inkSecondary)}>{msg('player.info.connection')}</Text>
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(12), { fontVariant: ['tabular-nums'] }]}>{connection}</Text>
           </View>
           {s.required ? <Headroom look={look} headroom={s.headroom} /> : null}
           {s.history.length > 1 ? (
@@ -95,10 +96,10 @@ export function InfoCard({ look, view, top, onLayout }: { look: PlayerLook; view
         <View style={{ gap: look.size(8) }} testID="player-info-format">
           {chain.map(([name, value]) => (
             <View key={name} style={{ gap: look.size(2) }}>
-              <Text style={[look.text(11, 650, look.inkQuiet), { letterSpacing: look.size(0.6), textTransform: 'uppercase' }]}>
+              <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(11, 650, look.inkQuiet), { letterSpacing: look.size(0.6), textTransform: 'uppercase' }]}>
                 {name}
               </Text>
-              <Text numberOfLines={2} style={[look.text(12), { fontVariant: ['tabular-nums'] }]}>
+              <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={2} style={[look.text(12), { fontVariant: ['tabular-nums'] }]}>
                 {value}
               </Text>
             </View>
@@ -109,8 +110,8 @@ export function InfoCard({ look, view, top, onLayout }: { look: PlayerLook; view
         <View style={{ gap: look.size(6) }}>
           {known.map(([name, value]) => (
             <View key={name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: look.size(16) }}>
-              <Text style={look.text(12, 400, look.inkQuiet)}>{name}</Text>
-              <Text
+              <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={look.text(12, 400, look.inkQuiet)}>{name}</Text>
+              <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
                 numberOfLines={1}
                 style={[look.text(12), { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] }]}
               >

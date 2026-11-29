@@ -3,6 +3,7 @@
 // virtualized and each row draws only the programmes near the visible time, so a lineup of
 // hundreds over a whole day scrolls as smoothly as a dozen. On the web, arrow keys walk the grid
 // (Enter watches what is airing). TV uses one focus anchor so recycling cannot displace focus.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { NativeGuideGrid } from './native-grid';
 import { useLiveContext } from './live';
 import { useGuideNavigation } from './focus';
@@ -605,6 +606,6 @@ const NowLine = memo(function NowLine({ look, model, scale }: { look: GuideLook;
   if (minute < 0) return null;
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: minute * scale, backgroundColor: look.past }}>
     <View style={{ position: 'absolute', right: -0.5, top: 0, bottom: 0, width: 1, backgroundColor: look.now, boxShadow: `0px 0px 14px ${look.nowGlow}` }} />
-    {counts ? <Text style={{ position: 'absolute', right: 8, top: 4, color: '#ffff00', backgroundColor: '#000000', fontSize: 14 }}>{counts}</Text> : null}
+    {counts ? <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={{ position: 'absolute', right: 8, top: 4, color: '#ffff00', backgroundColor: '#000000', fontSize: 14 }}>{counts}</Text> : null}
   </View>;
 }, (a, b) => a.look === b.look && a.scale === b.scale && Math.floor(a.model.nowMinute) === Math.floor(b.model.nowMinute));

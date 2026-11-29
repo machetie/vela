@@ -2,6 +2,7 @@
 // show the document's accent ring on the button itself, and on TV the focused control fills
 // with the ink and wears the ring too, so it reads from across the room and stands apart from
 // the play toggle, which is always filled.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { FocusPressable as Pressable } from '../../focus';
 import { useState, type Ref } from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
@@ -108,7 +109,7 @@ export function ChromeButton({
     >
       <View pointerEvents="none" style={faceStyle}>
         <PlayerIcon name={icon} size={look.size(text ? 18 : 22)} color={ink} />
-        {text ? <Text numberOfLines={1} style={look.text(13, 600, ink)}>{text}</Text> : null}
+        {text ? <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={look.text(13, 600, ink)}>{text}</Text> : null}
       </View>
     </Pressable>
   );
