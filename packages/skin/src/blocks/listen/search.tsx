@@ -19,6 +19,7 @@ import { musicTV } from './layout';
 import { pad } from './pages';
 import { playlistCard } from './parts';
 import { FocusGroup, FocusScope, MusicTile, PlayFab, Shelf, Surface, transition } from './parts';
+import { useNativeTouch } from '../../pointer';
 import { ItemList } from './spoken';
 import { TrackList } from './track-table';
 import { albumsTab, booksBy, listeningResults, seeAllAlbums, type ListeningResults, type ResultGroup, type ResultPerson } from './search-results';
@@ -338,7 +339,8 @@ function TopResult({ card }: { card: Card }) {
   const line = joinMeta([release || what, round ? '' : card.media?.byline]);
   const open = () => (leaf ? app.playCard(card) : app.go(placeOf(card)));
   // Touch keeps the play button in reach; a pointer raises it on hover, as a tile's does.
-  const touch = !tv && (!web || m.width < 980);
+  const nativeTouch = useNativeTouch();
+  const touch = !tv && (web ? m.width < 980 : nativeTouch);
   return (
     <Surface onPress={release && leaf ? undefined : open} onMenu={(anchor, mode, opener) => app.menu({ card, anchor, mode, opener })} focusId={`top:${card.id}`} testID={`music-search-top-${card.id}`} label={[card.name, line].filter(Boolean).join(', ')}
       style={(lit, focus) => [{ borderRadius: Number(m.ui.radiusCard) || 12, backgroundColor: lit ? m.ui.controlHover : m.ui.control, marginTop: 10 },

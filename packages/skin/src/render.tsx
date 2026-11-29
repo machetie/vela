@@ -1,4 +1,5 @@
 import { ScreenActive } from './screen-active';
+import { notePointer } from './pointer';
 import { pagerState, readsPager, reportPager, subscribePager } from './pager-book';
 export { ScreenActive } from './screen-active';
 import { sameRouteHost } from './route-host';
@@ -1396,7 +1397,7 @@ function Box({ node, ctx, route, after, hero, measure }: { node: Extract<RNode, 
           set('focus', false);
           if (web && node.directionalFocus === false) (event as unknown as { preventDefault?(): void }).preventDefault?.();
         }}
-        onHoverIn={() => set('hover', true)} onHoverOut={() => set('hover', false)}
+        onHoverIn={event => { notePointer((event as unknown as { nativeEvent?: { pointerType?: string } }).nativeEvent?.pointerType ?? 'mouse'); set('hover', true); }} onHoverOut={() => set('hover', false)}
         onPressIn={() => set('active', true)} onPressOut={() => set('active', false)}
         accessibilityRole={a11y.accessibilityRole ?? (href ? 'link' : 'button')} accessibilityLabel={a11y.accessibilityLabel} accessibilityState={expanded === undefined ? a11y.accessibilityState : { ...a11y.accessibilityState, expanded }}
         testID={a11y.testID} nativeID={androidTV && heroButton ? 'vela-hero-action:' : undefined} />
