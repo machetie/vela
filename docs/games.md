@@ -36,9 +36,54 @@ Save states need a separate explicit slot API keyed by ROM digest, core ID, buil
 
 ## Platforms and distribution
 
-- Web and desktop first. Single-threaded WASM keeps startup possible without cross-origin isolation. Desktop hosts can reuse the web surface first and qualify native libretro if WASM performance warrants it.
-- Android and Android TV. Test a bundled core in WebView against frame pacing, GPU driver support, audio focus, lifecycle and controller routing. Use a native libretro host with an audio ring buffer if WebView misses the budget.
-- iOS and tvOS. Evaluate a bundled WebView core where supported, and a native libretro host on platforms where it is unavailable or misses the budget. Use Game Controller and keep the core bundled. Review [App Review Guidelines 4.7](https://developer.apple.com/app-store/review/guidelines/#third-party-software), including the emulator download allowance, responsibility for offered software, the index/metadata and age requirements when applicable, and restrictions on exposing native APIs. Review GPL distribution and store terms before committing to an App Store release.
+The app shares capability selection, controller actions and save synchronization in
+`packages/core`. Each runtime declares one platform capability profile and supplies
+a port for opening and stepping the core, submitting video and audio, applying input
+and reading or restoring save bytes. ROM grants and save endpoints are identical
+across platforms. Native receives a verified ROM file or bytes from trusted client
+code and owns timing, input sampling and audio callbacks without a per-frame JS bridge.
+
+| Client | Core, video and audio | Input |
+| --- | --- | --- |
+| Web | Bundled FCEUmm and bsnes, single-thread WASM, Canvas and Web Audio. Qualify N64 separately with a WebGL-capable host. | Browser keyboard and Gamepad API |
+| tvOS and iOS | Static libretro archives behind a small Obj-C++/C++ host in `modules/vela-player`. tvOS has no WKWebView. Upload 2D frames into Metal textures and present them on a display-linked surface. For N64, qualify a Metal renderer or GLES through ANGLE. Feed AudioUnit or AVAudioEngine through a native ring buffer and handle audio interruptions. | GameController.framework for MFi, Xbox and PlayStation controllers. The Siri Remote's micro gamepad is suitable only for simple NES controls. |
+| Android and Android TV | Package allowlisted native cores with the NDK. Host them through JNI, use GLES on a Surface and Oboe/AAudio for output. Evaluate GPL-3.0 [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) as the host and audit its transitive dependencies and selected cores. | KeyEvents and MotionEvents, translated from Android's controller axes and buttons. Handle TV D-pad focus outside gameplay. |
+| Desktop | Reuse the web runtime first. Existing native desktop hosts can adopt the libretro port if latency or compatibility warrants it. | Keyboard and Gamepad API, or host-native HID behind the same mapping |
+
+Use separate, prefixed libretro entry points in static Apple archives to avoid
+symbol collisions. Pin the upstream revisions and toolchains, build by OS and
+architecture including simulator slices, and package only the selected device
+slices. Ship matching source, integration patches, build recipes and notices
+alongside binaries. Audit linked components and verify GPL distribution terms
+for TestFlight and the App Store before distributing an Apple build. Measure
+the stripped archive, compressed download and installed app deltas by ABI.
+Initial planning allowance is 1–3 MiB for NES plus SNES and another 3–8 MiB for
+N64 per device ABI, pending builds. Ship the native graphics backend only when
+its size and performance are known.
+
+iOS and tvOS builds must work without JIT. Use a cached interpreter for N64
+where supported by the pinned core and compare it to the pure interpreter.
+The tvOS simulator can prove integration, but measuring Apple TV 4K third
+generation performance requires an authorized test device, a redistribution-cleared
+3D ROM and a release build. Record VI rate, unique frames, p95 frame time, audio
+underruns and thermal throttling from a sustained run before advertising N64.
+
+Apple's [App Review Guidelines 4.7](https://developer.apple.com/app-store/review/guidelines/#third-party-software)
+allow retro console and PC emulators to offer game downloads. The app remains
+responsible for the offered software and applicable laws. Review 4.7.1–4.7.5
+with TestFlight release owners, including privacy and per-software consent,
+content controls, the universal-link index and metadata, age-based access,
+and limits on native API exposure. Bundle the emulator code and treat ROM
+bytes as guest data.
+
+### Delivery order
+
+1. Web mock with FCEUmm and bsnes, then desktop reuse. Establish shared contracts,
+   frame pacing, input and battery RAM sync.
+2. tvOS simulator proof with one NES fixture, muted. Extend the native host to
+   SNES and iOS, then qualify gamepad lifecycle, focus and audio on approved devices.
+3. Android and Android TV JNI proof with the same fixtures and wire contract.
+4. Qualify N64 per runtime. Advertise it only on profiles that meet the budget.
 
 ## Ether handoff
 
