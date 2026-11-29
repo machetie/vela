@@ -32,6 +32,8 @@ export interface ScreenViewport {
   /** The points lengths round to: half points (0.5) by default; whole points (1) where a host draws as
    * a look that rounds each size (the player's look.size: overlays and toasts over the picture). */
   step?: number;
+  /** The system text size multiplier (default 1): unitless line heights are multiplied by it. */
+  fontScale?: number;
   /** Renderer 20: the window's height (with the width, whether it holds two panes: the `wide` form). */
   height?: number;
   /** Renderer 20: the platform (`platforms` variants), and a foldable held partly open (`fold`). */
@@ -305,7 +307,7 @@ export function resolveScreenDocument(doc: ScreenDocument, viewport: ScreenViewp
   const r: Context = {
     doc: pseudo, ui: tokens, strings, width: viewport.width, tv: viewport.tv === true, fold: viewport.fold === true, platform: viewport.platform,
     count: 0, unsupported: new Set(),
-    screen: { scope: { strings, args: {}, aliases: new Set(), page: String(tokens.page), ...(doc.owner === 'vela' ? { fallback: velaString } : {}) }, kit: kitTemplates(tokens, viewport.scale ?? 1), palette, warnings, scale: viewport.scale ?? 1, step: viewport.step ?? 0.5,
+    screen: { scope: { strings, args: {}, aliases: new Set(), page: String(tokens.page), ...(doc.owner === 'vela' ? { fallback: velaString } : {}) }, kit: kitTemplates(tokens, viewport.scale ?? 1), palette, warnings, scale: viewport.scale ?? 1, step: viewport.step ?? 0.5, fontScale: viewport.fontScale ?? 1,
       parts: { doc: held(doc.parts ?? {}) as Record<string, PartStyle>, skin: override?.parts ?? {} },
       partTemplates: { doc: Object.fromEntries(Object.entries(docTemplates).filter(([name]) => PART_TEMPLATES.has(name))),
         skin: Object.fromEntries(skinTemplates.filter(([name]) => PART_TEMPLATES.has(name))) } },

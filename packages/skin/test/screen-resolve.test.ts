@@ -370,6 +370,11 @@ describe('half points', () => {
     expect(lineHeightPoints('12.5px', '1.25')).toBe('15.5px');
     expect(lineHeightPoints('52px', '1.12')).toBe('58px');
     expect(lineHeightPoints('16px', '1.12')).toBe('18px');
+    // The system text size scales the line too: 14px x 1.25 = 17.5 at 1, 22.75 -> 23 at 1.3, 35 at 2.
+    expect(lineHeightPoints('14px', '1.25', 1, 0.5, 1)).toBe('17.5px');
+    expect(lineHeightPoints('14px', '1.25', 1, 0.5, 1.3)).toBe('23px');
+    expect(lineHeightPoints('14px', '1.25', 1, 0.5, 2)).toBe('35px');
+    expect(lineHeightPoints('14px', '1.25', 2, 0.5, 2)).toBe('35px');
     expect(lineHeightPoints('{src.x}', '1.25')).toBeUndefined();
     expect(lineHeightPoints('14px', '18px')).toBeUndefined();
     const r = resolve(doc({ type: 'text', text: 'x', style: { 'font-size': '13.5px', 'line-height': '1.25', 'letter-spacing': '0.8px' } }));
