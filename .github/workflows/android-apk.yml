@@ -88,6 +88,9 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('bun.lock', 'modules/vela-player/android/build.gradle') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      - name: Restrict Gradle ABI filters to arm64 (CI only)
+        run: sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'/abiFilters 'arm64-v8a'/" modules/vela-player/android/build.gradle
+
       - name: Build release APK
         run: tools/android-tv.sh --prebuild --phone --no-install
         env:
