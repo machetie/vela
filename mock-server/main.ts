@@ -1503,7 +1503,14 @@ async function dispatch(req: Request): Promise<Response> {
     }
     const s = sessions.get(media[1]), g = s && grants.get(s.owner);
     if (!s || !g || g.revoked || g.expires < Date.now() || s.expires <= Date.now() || s.mediaToken !== media[2] || s.plan.state === 'ended') fail('auth', 'invalid_media_grant', 'Invalid media grant');
-    if (s.plan.media === 'audio') return serveAudioSession(req, s, media[3]);
+    if (s.plan.media === 'audio') {
+      if (faults.audioMediaNotFound > 0) { faults.audioMediaNotFound--; return new Response(null, { status: 404 }); }
+      if (faults.audioMediaPreparing > 0) {
+        faults.audioMediaPreparing--;
+        return new Response(JSON.stringify({ error: { code: 'preparing', message: 'Finding a source…' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '1', 'X-Ether-Media-Error': 'preparing', 'Cache-Control': 'no-store' } });
+      }
+      return serveAudioSession(req, s, media[3]);
+    }
     const found = /^found-subtitles\/([^/]+)\.vtt$/.exec(media[3]);
     if (found) {
       const vtt = foundSubtitleVtt(s.plan.sessionId, decodeURIComponent(found[1]!));

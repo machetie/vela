@@ -259,6 +259,22 @@ test('the playback start faults: preparation_pending once, then the retry plays;
   expect(await (await fetch(`${mock.url}/__admin/faults`)).json()).toMatchObject({ audioStartPending: 0, videoStartPending: 0, startStoppedSession: 0 });
 });
 
+test('the audio media faults: 503 preparing with its hints, an empty 404, then the bytes', async () => {
+  const faults = (body: object) => fetch(`${mock.url}/__admin/faults`, { method: 'POST', body: JSON.stringify(body) });
+  const plan = await (await post('/playback', { titleId: 'track-paper-boats-1-01', client, idempotencyKey: key() })).json() as V.PlaybackPlan;
+  const url = new URL(plan.paths.find(path => path.id === plan.selectedPathId)!.url!, mock.url).href;
+  await faults({ audioMediaPreparing: 1, audioMediaNotFound: 1 });
+  const missing = await fetch(url);
+  expect(missing.status).toBe(404);
+  expect(await missing.text()).toBe('');
+  const preparing = await fetch(url);
+  expect(preparing.status).toBe(503);
+  expect(preparing.headers.get('X-Ether-Media-Error')).toBe('preparing');
+  expect(preparing.headers.get('Retry-After')).toBe('1');
+  expect(await preparing.json()).toMatchObject({ error: { code: 'preparing', message: 'Finding a source…' } });
+  expect((await fetch(url)).status).toBe(200);
+});
+
 test('an older server (VELA_MOCK_OLD=1) has no media libraries or flags', async () => {
   const old = await launchMock({ VELA_MOCK_OLD: '1' });
   try {

@@ -15,6 +15,9 @@ import java.net.SocketTimeoutException
 internal class AudioLoadPolicy : DefaultLoadErrorHandlingPolicy() {
   @Volatile private var startedMs = SystemClock.elapsedRealtime()
 
+  /** Called (on the loading thread) when the policy asks the player to wait and ask again: Ether is preparing. */
+  @Volatile var onWait: (() -> Unit)? = null
+
   /** A new load (or the player moving on to another item): the wait is counted from here. */
   fun start() { startedMs = SystemClock.elapsedRealtime() }
 
@@ -35,7 +38,7 @@ internal class AudioLoadPolicy : DefaultLoadErrorHandlingPolicy() {
       BUDGET_MS, timedOut = http == null && timeout)
     return when {
       delay == null -> C.TIME_UNSET
-      delay != AUDIO_RETRY_DEFAULT -> delay
+      delay != AUDIO_RETRY_DEFAULT -> { onWait?.invoke(); delay }
       // The default policy's own limit (3 retries) is lifted for the waits above, so it is applied here.
       info.errorCount > DEFAULT_RETRIES -> C.TIME_UNSET
       else -> super.getRetryDelayMsFor(info)

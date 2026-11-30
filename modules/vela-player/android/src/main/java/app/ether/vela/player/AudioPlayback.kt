@@ -114,6 +114,14 @@ internal object AudioPlayback : SessionOwner {
   private var info: SessionInfo? = null
   private var spoken = false
   private var failure: String? = null
+  /** Why the load is slow ("Finding a source…"), shown while loading; null once it plays or fails. */
+  private var note: String? = null
+  private var lastNote: String? = null
+  /** Four seconds in buffering with no first byte: Ether may stay silent for up to 50 s before any 503. */
+  private val slow = Runnable {
+    val player = active?.player ?: return@Runnable
+    if (player.playbackState != Player.STATE_READY && player.mediaItemCount > 0 && failure == null) setNote(FINDING_SOURCE)
+  }
   private var lastState = ""
   private var lastDuration = 0.0
   private val tick = object : Runnable {
@@ -123,6 +131,19 @@ internal object AudioPlayback : SessionOwner {
     }
   }
 
+  /** Main thread. Shows [text] on the active deck until it is ready; a change is published at once. */
+  private fun setNote(text: String?) {
+    if (note == text) return
+    note = text
+    publish()
+  }
+
+  /** The active load is ready (or over): no note, no timer. */
+  private fun clearNote() {
+    main.removeCallbacks(slow)
+    note = null
+  }
+
   /** The app's audio player (the active deck), built on first use. */
   fun player(context: Context): ExoPlayer = (active ?: build(context.applicationContext).also { active = it }).player
 
@@ -130,6 +151,8 @@ internal object AudioPlayback : SessionOwner {
     this.context = context
     val number = decks++
     val deck = Deck(number, VelaSoundProcessor(number))
+    // Only the active deck's waits are shown (preload decks wait quietly); the policy calls from the loading thread.
+    deck.policy.onWait = { main.post { if (deck === active) setNote(FINDING_SOURCE) } }
     if (visualizerUsers > 0) deck.sound.visualizer = VisualizerAudio()
     // Every request (and redirect, and seek) goes through the grant scope; Ether's URLs need no headers.
     // Audio waits up to 60 s for the first byte: Ether may be preparing a track it has not played before.
@@ -217,6 +240,8 @@ internal object AudioPlayback : SessionOwner {
     failure = null
     lastState = ""
     lastDuration = 0.0
+    clearNote()
+    lastNote = null
     val uri = Uri.parse(url)
     deck.grant = try { access?.let(MediaAccess::from) } catch (_: IllegalArgumentException) { null }
     if (uri.scheme !in listOf("http", "https")) {
@@ -232,6 +257,7 @@ internal object AudioPlayback : SessionOwner {
     player.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4f))
     deck.policy.start()
     player.prepare()
+    main.postDelayed(slow, SLOW_START_MS)
     MediaSessionHub.claim(context, this)
     publish()
   }
@@ -339,6 +365,7 @@ internal object AudioPlayback : SessionOwner {
     val player = active?.player ?: return
     main.removeCallbacks(tick)
     failure = null
+    clearNote()
     dropCrossfade()
     endFade()
     player.pause()
@@ -557,10 +584,13 @@ internal object AudioPlayback : SessionOwner {
     val player = active?.player ?: return
     val state = state(player)
     if (state == "idle") return
+    if (player.isPlaying || player.playbackState == Player.STATE_READY || state == "failed" || state == "ended") clearNote()
+    val shown = note
     val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
-    if (state == lastState && duration == lastDuration && !(tick && (state == "playing" || state == "paused"))) return
+    if (state == lastState && duration == lastDuration && shown == lastNote && !(tick && (state == "playing" || state == "paused"))) return
     lastState = state
     lastDuration = duration
+    lastNote = shown
     val position = player.currentPosition.coerceAtLeast(0) / 1000.0
     emit?.invoke(buildMap {
       put("id", loadId)
@@ -570,11 +600,16 @@ internal object AudioPlayback : SessionOwner {
       put("duration", duration)
       put("rate", player.playbackParameters.speed.toDouble())
       put("buffered", listOf(mapOf("startSeconds" to position, "endSeconds" to player.bufferedPosition.coerceAtLeast(0) / 1000.0)))
+      if (shown != null) put("note", shown)
       if (state == "failed") put("error", failure ?: mediaFailureMessage(player.playerError?.errorCode ?: 0))
     })
   }
 }
 
+/** What the player shows while Ether finds a source for a track it has not played before. */
+private const val FINDING_SOURCE = "Finding a source…"
+/** How long a load may sit buffering before it says so. */
+private const val SLOW_START_MS = 4_000L
 /** How long an unloaded item stays (paused) for the next one: a plan request, not a pause. */
 private const val UNLOAD_GRACE_MS = 15_000L
 /** How far ahead of a crossfade the outgoing fade is handed to its processor: more than the sink's buffer

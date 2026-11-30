@@ -15,7 +15,7 @@ import type { VelaState } from './index';
 import { AWAKE, holdsNext, sleepDue, sleepFrom, type Sleep, type SleepMode } from '../sleep';
 import { noPlayableCopy, refusalWords } from './start-retry';
 
-export type AudioEngineEvent = 'time' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error' | 'duration' | 'advanced';
+export type AudioEngineEvent = 'time' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error' | 'duration' | 'advanced' | 'note';
 
 /** The item an engine readies to play straight after the current one (gapless playback). `gain` is its
  * levelling (linear); `crossfade` (AutoMix) starts it `seconds` before the current one's audible end,
@@ -43,6 +43,8 @@ export interface AudioEngine {
   buffered(): V.TimeRange[];
   /** Why the last error happened, for the viewer. */
   error(): string;
+  /** Why a load is slow ("Finding a source…"), while it is; empty otherwise. */
+  note?(): string;
   subscribe(listener: (event: AudioEngineEvent) => void): () => void;
   /**
    * Gapless playback: ready `next` to play the moment the current item ends, or forget it (null).
@@ -746,6 +748,12 @@ export class Audio {
         }
         this.patch({ phase: 'failed', error: engine.error() || 'Playback failed' });
         break;
+      case 'note': {
+        const note = engine.note?.() ?? '';
+        const loading = this.state.phase === 'loading' || this.state.phase === 'buffering';
+        if (note ? loading : this.state.phase !== 'failed') this.patch({ reason: note });
+        break;
+      }
       case 'ended': this.ended(); break;
       case 'advanced': this.advanced(); break;
       case 'time': this.progress(position); break;
@@ -754,7 +762,10 @@ export class Audio {
 
   private progress(position: number): void {
     const now = Date.now();
-    this.playback.snapshot({ sessionId: this.sessionId, live: null, position, state: this.state.phase === 'paused' ? 'paused' : 'playing' });
+    // Only a playing phase reports playing: a loading or buffering item is not, and a failed one reports nothing.
+    const phase = this.state.phase;
+    if (phase === 'failed') return;
+    this.playback.snapshot({ sessionId: this.sessionId, live: null, position, state: phase === 'paused' ? 'paused' : phase === 'loading' || phase === 'buffering' ? 'buffering' : 'playing' });
     if (now - this.lastPatch >= 250) { this.lastPatch = now; this.patch({ positionSeconds: position }); }
     if (now - this.lastObservation >= OBSERVE_EVERY_MS) this.observe('playing');
     if (sleepDue(this.state.sleep, now, position, this.state.chapters)) this.sleepNow();

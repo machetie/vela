@@ -10,7 +10,8 @@ export type RemoteAudioCommand = 'play' | 'pause' | 'toggle' | 'next' | 'previou
 /** What the native player reports, tagged with the load it belongs to. */
 export type NativeAudioEvent =
   | { id: number; type: 'status'; state: NativeAudioState; position: number; duration: number; rate?: number;
-      buffered?: { startSeconds: number; endSeconds: number }[]; error?: string }
+      buffered?: { startSeconds: number; endSeconds: number }[]; error?: string;
+      /** Why a load is slow ("Finding a source…"); empty or absent once it is not. */ note?: string }
   /** The system's media controls (lock screen, notification, headset, Siri Remote, car). */
   | { id: number; type: 'remote'; command: RemoteAudioCommand; seconds?: number }
   /** The player finished its item and went straight on to the preloaded one, whose id this is. */
@@ -58,7 +59,7 @@ export interface NativeAudioBridge {
 }
 
 /** The store's engine events (AudioEngineEvent), restated so this module needs no @vela/core. */
-export type AudioEngineEvent = 'time' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error' | 'duration' | 'advanced';
+export type AudioEngineEvent = 'time' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error' | 'duration' | 'advanced' | 'note';
 
 export interface NativeAudioEngine {
   load(url: string, startSeconds: number, rate: number): void;
@@ -71,6 +72,8 @@ export interface NativeAudioEngine {
   duration(): number;
   buffered(): { startSeconds: number; endSeconds: number }[];
   error(): string;
+  /** Why a load is slow ("Finding a source…"), while it is; empty otherwise. */
+  note(): string;
   subscribe(listener: (event: AudioEngineEvent) => void): () => void;
   /** Gapless playback and AutoMix (the store's AudioEngine.preload). */
   preload(next: { url: string; startSeconds: number; gain?: number; crossfade?: { seconds: number; at: number } } | null): void;
@@ -88,6 +91,8 @@ interface Status {
   rate: number;
   buffered: { startSeconds: number; endSeconds: number }[];
   error: string;
+  /** Why a load is slow, while it is (the native player's note). */
+  note?: string;
   /** When `position` was true, on the engine's clock (ms). */
   at: number;
   /**
@@ -104,8 +109,9 @@ interface Status {
 const EXTRAPOLATE_SECONDS = 1.5;
 
 /** The store events a native status implies, given the previous one. */
-export function audioEvents(previous: Pick<Status, 'state' | 'duration' | 'position'>, next: Pick<Status, 'state' | 'duration' | 'position'>): AudioEngineEvent[] {
+export function audioEvents(previous: Pick<Status, 'state' | 'duration' | 'position'> & { note?: string }, next: Pick<Status, 'state' | 'duration' | 'position'> & { note?: string }): AudioEngineEvent[] {
   const events: AudioEngineEvent[] = [];
+  if ((next.note ?? '') !== (previous.note ?? '')) events.push('note');
   if (next.duration > 0 && Math.abs(next.duration - previous.duration) > 0.25) events.push('duration');
   if (next.state !== previous.state) {
     const change = ({ playing: 'playing', paused: 'paused', buffering: 'waiting', ended: 'ended', failed: 'error' } as const)[next.state as 'playing'];
@@ -182,6 +188,7 @@ export function createNativeAudioEngine(
       rate: event.rate && event.rate > 0 ? event.rate : previous.rate,
       buffered: event.buffered ?? previous.buffered,
       error: event.state === 'failed' ? event.error || 'Playback failed' : '',
+      note: event.state === 'loading' || event.state === 'buffering' ? event.note ?? '' : '',
       at: now(),
       moving: event.state === 'playing' && (position > previous.position || (!!previous.moving && position === previous.position && previous.state === 'playing')),
     };
@@ -249,6 +256,7 @@ export function createNativeAudioEngine(
     duration: () => status.duration,
     buffered: () => status.buffered,
     error: () => status.error,
+    note: () => status.note ?? '',
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     dispose() {
       disposed = true;

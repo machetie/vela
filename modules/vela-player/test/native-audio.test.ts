@@ -342,3 +342,20 @@ test('a native player without sound ignores it', async () => {
   await flush();
   expect(calls.map(c => c[0])).toEqual(['load']);
 });
+
+test('a status note reaches the store as its own event, and clears with the state that follows', async () => {
+  const { bridge, send } = fakeBridge();
+  const engine = createNativeAudioEngine(bridge);
+  const events: AudioEngineEvent[] = [];
+  engine.subscribe(event => events.push(event));
+  engine.load('https://ether.example/a.flac', 0, 1);
+  await flush();
+  send({ ...status(1, 'loading'), note: 'Finding a source…' });
+  expect(engine.note()).toBe('Finding a source…');
+  expect(events).toEqual(['note']);
+  send({ ...status(1, 'loading'), note: 'Finding a source…' });
+  expect(events).toEqual(['note']);
+  send({ ...status(1, 'playing', 0.5, 200), note: 'Finding a source…' });
+  expect(engine.note()).toBe('');
+  expect(events).toEqual(['note', 'note', 'duration', 'playing', 'time']);
+});

@@ -57,7 +57,7 @@ export function NowPlayingBar({ queueOpen, onQueue, soundOpen = false, onSound, 
               <Cover uri={item.poster} shape="square" size={58} title={item.name} accent={item.accent} lift={0.5} />
             </Pressable>
             <View style={{ minWidth: 0, flexShrink: 1 }}>
-              {audio.unreleased || (audio.phase === 'failed' && audio.reason) ? <>
+              {audio.unreleased || ((audio.phase === 'failed' || audio.phase === 'loading' || audio.phase === 'buffering') && audio.reason) ? <>
                 <Link label={item.name} strong onPress={() => openNowPlaying()} menu={menu} testID="bar-title" part="bar.title" />
                 <Text accessibilityRole="alert" style={m.text({ 'font-size': '13px', color: '$ui.inkSecondary' })}>{audio.unreleased ? audio.error : audio.reason}</Text>
               </> : spoken ? <>

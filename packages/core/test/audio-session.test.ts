@@ -69,7 +69,7 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
   const playback = new Playback(box, session as unknown as Session, () => {}, () => {});
   const audio = new Audio(box, session as unknown as Session, playback, () => 0);
   const listeners = new Set<(event: AudioEngineEvent) => void>();
-  let position = 0, playing = false;
+  let position = 0, playing = false, noted = '';
   const engine: AudioEngine = {
     load(url, start) { loads.push(url); position = start; },
     play() { playing = true; for (const l of listeners) l('playing'); },
@@ -81,6 +81,7 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
     duration: () => 200,
     buffered: () => [],
     error: () => '',
+    note: () => noted,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
   audio.attach(engine);
@@ -92,7 +93,10 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
     }
   };
   const end = () => { playing = false; for (const l of listeners) l('ended'); };
-  return { audio, box, playback, starts, stops, loads, lost, play, end, isPlaying: () => playing, position: () => position };
+  /** The engine's own events, and its note (why a load is slow). */
+  const emit = (event: AudioEngineEvent) => { for (const l of listeners) l(event); };
+  const note = (text: string) => { noted = text; emit('note'); };
+  return { audio, box, playback, emit, note, starts, stops, loads, lost, play, end, isPlaying: () => playing, position: () => position };
 }
 
 const track = (id: string) => ({ id, kind: 'episode', name: id, durationSeconds: 200 } as unknown as Card);
@@ -405,4 +409,43 @@ test('a track whose sources the server could not reach (502 source_unavailable) 
   await settle();
   expect(h.starts).toEqual(['t1', 't2']);
   expect(h.box.get().audio.phase).toBe('playing');
+});
+
+test('the engine\'s note shows as the reason while loading and clears when playing', async () => {
+  const h = harness();
+  h.audio.play({ items: [track('t1')], index: 0 });
+  await settle();
+  h.emit('waiting');
+  expect(h.box.get().audio.phase).toBe('buffering');
+  h.note('Finding a source…');
+  expect(h.box.get().audio.reason).toBe('Finding a source…');
+  h.note('');
+  h.emit('playing');
+  expect(h.box.get().audio.phase).toBe('playing');
+  expect(h.box.get().audio.reason).toBe('');
+  // A late note while playing is not shown.
+  h.note('Finding a source…');
+  expect(h.box.get().audio.reason).toBe('');
+});
+
+test('progress reports playing only while the phase is playing', async () => {
+  const h = harness();
+  const seen: string[] = [];
+  const snapshot = h.playback.snapshot.bind(h.playback);
+  h.playback.snapshot = ((s: { state: string }) => { seen.push(s.state); return snapshot(s as never); }) as never;
+  h.audio.play({ items: [track('t1')], index: 0 });
+  await settle();
+  /** What a progress report sends the playback store. */
+  const report = () => { seen.length = 0; h.emit('time'); return [...seen]; };
+  expect(report()).toEqual(['playing']);
+  h.emit('waiting');
+  expect(report()).toEqual(['buffering']);
+  h.audio.pause();
+  expect(h.box.get().audio.phase).toBe('paused');
+  expect(report()).toEqual(['paused']);
+  h.emit('playing');
+  expect(report()).toEqual(['playing']);
+  h.emit('error');
+  expect(h.box.get().audio.phase).toBe('failed');
+  expect(report()).toEqual([]);
 });

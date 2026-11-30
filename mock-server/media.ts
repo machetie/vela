@@ -64,6 +64,14 @@ export interface Faults {
   audioStartPending: number;
   videoStartPending: number;
   /**
+   * The next this many audio media GETs (the track bytes, after the start) are answered 503 `preparing`
+   * (`X-Ether-Media-Error: preparing`, `Retry-After: 1`, body "Finding a source…"), as Ether answers a
+   * track it has not prepared yet; each counts one down. `audioMediaNotFound` answers that many 404 with
+   * an empty body, as Ether does for a track with no usable source (404 is final: no retry).
+   */
+  audioMediaPreparing: number;
+  audioMediaNotFound: number;
+  /**
    * The next this many video playback starts are answered 503 `preparing` (class `source`, retry
    * after a second, forty attempts) with a download-queue position counting down, as Ether answers a
    * title whose source it is still finding or downloading (W464); each refusal counts one down.
@@ -77,7 +85,7 @@ export interface Faults {
    */
   catchUpFixture: boolean; startStoppedSession: number;
 }
-export const faults: Faults = { rangeFailSeconds: 0, bandwidthBps: 0, failEvery: 0, truncateEvery: 0, stallMs: 0, fallbackUnavailable: false, capacityExhausted: false, serverHandoffObservations: 0, originalLost409: 0, originalLostTruncate: 0, downloadTruncate: 0, originalLostVersionUnavailable: false, refreshFailSeconds: 0, refreshFailStatus: 500, refreshStallMs: 0, refreshAbandonMs: 0, audioStartPending: 0, videoStartPending: 0, videoStartPreparing: 0, bootstrapStaleReads: 0, catchUpFixture: false, startStoppedSession: 0 };
+export const faults: Faults = { rangeFailSeconds: 0, bandwidthBps: 0, failEvery: 0, truncateEvery: 0, stallMs: 0, fallbackUnavailable: false, capacityExhausted: false, serverHandoffObservations: 0, originalLost409: 0, originalLostTruncate: 0, downloadTruncate: 0, originalLostVersionUnavailable: false, refreshFailSeconds: 0, refreshFailStatus: 500, refreshStallMs: 0, refreshAbandonMs: 0, audioStartPending: 0, videoStartPending: 0, audioMediaPreparing: 0, audioMediaNotFound: 0, videoStartPreparing: 0, bootstrapStaleReads: 0, catchUpFixture: false, startStoppedSession: 0 };
 let segmentCount = 0;
 let rangeFailureUntil = 0;
 let rangeFailureSetting = 0;
