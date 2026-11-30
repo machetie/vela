@@ -1,12 +1,17 @@
 name: Android phone APK
 
+# Builds the side-by-side "Vela DeX" test app (package app.ether.vela.dex) from the DeX fix branch.
+# main is not built: the regular app is published in upstream releases.
+# Each build is named Vela-DeX-<version>-<branch>-r<run>-<commit>-arm64 and published as a
+# pre-release tagged dex-v<version>-r<run>, so builds are easy to tell apart and download.
+
 on:
   workflow_dispatch:
   push:
-    branches: [main, dex-text-scaling]
+    branches: [dex-text-scaling]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -80,7 +85,12 @@ jobs:
           cd apps/vela
           jq '.expo.name="Vela DeX" | .expo.android.package="app.ether.vela.dex"' app.json > app.json.new
           mv app.json.new app.json
-          echo "VERSION=$(jq -r .expo.version app.json)" >> "$GITHUB_ENV"
+          version=$(jq -r .expo.version app.json)
+          branch=${GITHUB_REF_NAME//\//-}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "BUILD_NAME=Vela-DeX-${version}-${branch}-r${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}-arm64" >> "$GITHUB_ENV"
+          echo "BUILD_TAG=dex-v${version}-r${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
 
       - uses: actions/cache@v4
         with:
@@ -100,7 +110,7 @@ jobs:
         run: |
           apk=$(find ~/.scratch/vela-build -path '*outputs/apk/release/app-release.apk' | head -1)
           test -n "$apk"
-          mkdir -p out && cp "$apk" "out/Vela-DeX-${VERSION}-arm64.apk"
+          mkdir -p out && cp "$apk" "out/${BUILD_NAME}.apk"
           ls -l out
 
       - name: Show Gradle log tail on failure
@@ -109,6 +119,18 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Vela-DeX-${{ env.VERSION }}-arm64
+          name: ${{ env.BUILD_NAME }}
           path: out/*.apk
           if-no-files-found: error
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$BUILD_TAG" "out/${BUILD_NAME}.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Vela DeX ${VERSION} · build ${GITHUB_RUN_NUMBER} (${SHORT_SHA})" \
+            --notes "Side-by-side test app (package app.ether.vela.dex, installs next to the regular Vela).
+          Branch: ${GITHUB_REF_NAME}
+          Commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
