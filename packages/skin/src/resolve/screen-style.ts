@@ -133,13 +133,11 @@ export function unscaled(text: string, scale = 1): string {
 /**
  * A unitless line height beside a font size in px, as the length it makes, on half points: the
  * hard-coded screens set lineHeight = px(size x 1.25), so 11.5px text has a 14.5 point line, not 14.375.
- * React Native scales a font size by the system text size (`fontScale`) but never an explicit line
- * height, so the line is scaled here, or enlarged text overlaps its own lines.
  */
-export function lineHeightPoints(fontSize: string | undefined, lineHeight: string | undefined, scale = 1, step = 0.5, fontScale = 1): string | undefined {
+export function lineHeightPoints(fontSize: string | undefined, lineHeight: string | undefined, scale = 1, step = 0.5): string | undefined {
   const size = /^(\d*\.?\d+)px$/.exec(fontSize?.trim() ?? '');
   if (!size || !lineHeight || !/^\d*\.?\d+$/.test(lineHeight.trim())) return undefined;
-  const points = Math.round(Number(size[1]) * Number(lineHeight) * scale * fontScale / step) * step;
+  const points = Math.round(Number(size[1]) * Number(lineHeight) * scale / step) * step;
   return `${Math.round((points / scale) * 10_000) / 10_000}px`;
 }
 

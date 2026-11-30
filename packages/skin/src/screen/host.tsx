@@ -6,7 +6,7 @@
 // page or a route, playback, links, confirmations, toasts) is the app's (ScreenAppActions).
 // Section routes, pages and W5's surface hosts all draw through ScreenView.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { Platform, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useScreenDocument, useScreenPage, useVela, useVelaState } from '@vela/core/react';
 import { msg, screenDocumentHref, type ScreenTarget } from '@vela/core';
 import type { ScreenDocument, SurfaceContext } from '../../../protocol/screen';
@@ -102,8 +102,6 @@ function useResolved(doc: ScreenDocument | undefined, host: SkinHost): { resolve
   // A built-in page takes the active skin's overrides of its experience (and its tokens and strings).
   const skin = host.doc.document;
   const fold = foldOpen(host.viewport);
-  // The system text size: React Native scales font sizes by it, so line heights must follow.
-  const fontScale = useWindowDimensions().fontScale || 1;
   // The last document of this page that resolved: a newer one that cannot be drawn (a Studio draft
   // with an error) leaves it on screen instead of the failure.
   const lastGood = useRef<{ id: string; resolved: ResolvedScreen } | null>(null);
@@ -112,7 +110,7 @@ function useResolved(doc: ScreenDocument | undefined, host: SkinHost): { resolve
     const id = `${doc.screen}/${doc.page}`;
     try {
       const scale = host.viewport.pxScale ?? (Platform.isTV && Platform.OS === 'android' ? tvPixelScale(width, height) : PX);
-      const resolved = resolveScreenDocument(doc, { width, height, tv: Platform.isTV, platform: devicePlatform(), fold, scale, fontScale, ...(host.viewport.pxStep ? { step: host.viewport.pxStep } : {}) },
+      const resolved = resolveScreenDocument(doc, { width, height, tv: Platform.isTV, platform: devicePlatform(), fold, scale, ...(host.viewport.pxStep ? { step: host.viewport.pxStep } : {}) },
         'en', resolveUi(ui), { skin });
       if (resolved.warnings.length) console.warn(`${id}: ${resolved.warnings.join('; ')}`);
       lastGood.current = { id, resolved };
@@ -125,7 +123,7 @@ function useResolved(doc: ScreenDocument | undefined, host: SkinHost): { resolve
       }
       return { problem };
     }
-  }, [doc, width, height, ui, skin, fold, host.viewport.pxScale, host.viewport.pxStep, fontScale]);
+  }, [doc, width, height, ui, skin, fold, host.viewport.pxScale, host.viewport.pxStep]);
 }
 
 export function ScreenView({ target, href, params = {}, context, host, active, actions, route = true, refused, local, quiet = false, scrollKey, handle }: ScreenViewProps) {

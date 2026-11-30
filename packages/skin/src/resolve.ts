@@ -210,8 +210,6 @@ export interface ScreenMode {
   scale: number;
   /** The points lengths round to (0.5, or 1 for a host drawing in the player look). */
   step?: number;
-  /** The system text size multiplier (1 = default): line heights follow it, as React Native scales font sizes. */
-  fontScale?: number;
   /** Renderer 20: rich-block part styles and part templates, the document's and the skin's (whose win
    * over a block's own). */
   parts?: { doc: Record<string, PartStyle>; skin: Record<string, PartStyle> };
@@ -363,7 +361,7 @@ function css(style: Style | undefined, r: Context): CssT {
   const out: CssT = {};
   // Screens: a unitless line height beside a px font size becomes a half-point length (look.px).
   const line = r.screen && style?.['line-height'] && style['font-size']
-    ? lineHeightPoints(tokenValue(style['font-size'], r), style['line-height'], r.screen.scale, r.screen.step, r.screen.fontScale) : undefined;
+    ? lineHeightPoints(tokenValue(style['font-size'], r), style['line-height'], r.screen.scale, r.screen.step) : undefined;
   if (line) style = { ...style, 'line-height': line };
   for (const [row, raw] of Object.entries(style ?? {})) {
     if (raw === undefined) continue;
