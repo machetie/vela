@@ -9,6 +9,36 @@ internal fun mediaFailureMessage(code: Int) = if (transientMediaFailure(code)) {
   "This media could not be played. Please try again."
 }
 
+/** A 404 or 410 from the server: the item is not there (or not yet, or any more), and asking again will not change that. */
+internal fun notAvailableMessage(): String = "Not available right now."
+
+/** `Retry-After` in whole seconds, clamped to 1..15 s; 2 s when missing or not a number. */
+internal fun retryAfterMillis(header: String?): Long =
+  (header?.trim()?.toLongOrNull() ?: 2L).coerceIn(1L, 15L) * 1000
+
+/** What a load error handling policy returns when the pure rules have no opinion: use the default policy. */
+internal const val AUDIO_RETRY_DEFAULT = -1L
+
+/**
+ * How long the audio player waits before asking again, or null to fail now ([AUDIO_RETRY_DEFAULT]: no opinion,
+ * the default policy decides). Ether keeps preparing a track for up to 90 s after the request that started
+ * it, and a new request joins that preparation, so "preparing" and silence are worth waiting for. A refusal
+ * (404, 410, 401, 403 and the other 4xx but 408 and 429) is final.
+ * [timedOut]: no response at all (a SocketTimeoutException), so `status` is null.
+ */
+internal fun audioRetryDelayMs(status: Int?, retryAfterMs: Long?, mediaError: String?, waitedMs: Long,
+  budgetMs: Long = 90_000, timedOut: Boolean = false): Long? {
+  if (status != null && status in 400..499 && status != 408 && status != 429 &&
+    mediaError != "preparing" && mediaError != "preparation_pending") return null
+  val preparing = mediaError == "preparing" || mediaError == "preparation_pending"
+  if (preparing || ((status == 503 || status == 429) && retryAfterMs != null)) {
+    val delay = retryAfterMs ?: 2_000L
+    return if (waitedMs + delay > budgetMs) null else delay
+  }
+  if (timedOut && status == null) return if (waitedMs < budgetMs) 1_000L else null
+  return AUDIO_RETRY_DEFAULT
+}
+
 internal fun originalLostResponse(status: Int, marker: String?) =
   status == 409 && marker == "original_lost"
 

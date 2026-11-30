@@ -46,6 +46,8 @@ internal object AudioPlayback : SessionOwner {
     lateinit var sink: VelaSoundSink
     val decodedPcm get() = !::sink.isInitialized || sink.decodedPcm
     @Volatile var grant: MediaAccess? = null
+    /** Waits for Ether to prepare a track, from the start of each load (not for video, which has its own). */
+    val policy = AudioLoadPolicy()
   }
 
   /** A crossfade waiting for its start: `deck` holds the incoming item, prepared and paused. */
@@ -130,7 +132,8 @@ internal object AudioPlayback : SessionOwner {
     val deck = Deck(number, VelaSoundProcessor(number))
     if (visualizerUsers > 0) deck.sound.visualizer = VisualizerAudio()
     // Every request (and redirect, and seek) goes through the grant scope; Ether's URLs need no headers.
-    val sources = DataSource.Factory { ScopedMediaDataSource(deck.grant) }
+    // Audio waits up to 60 s for the first byte: Ether may be preparing a track it has not played before.
+    val sources = DataSource.Factory { ScopedMediaDataSource(deck.grant, responseTimeoutMs = 60_000) }
     // Platform decoders first, the LGPL FFmpeg extension for the rest (ALAC; Opus, Vorbis and FLAC where
     // MediaCodec lacks them). No float output: it bypasses Sonic, which is what keeps pitch at speed.
     // MP3 always decodes in FFmpeg: Media3 trims the LAME delay plus the 529-sample decoder delay FFmpeg's
@@ -152,7 +155,7 @@ internal object AudioPlayback : SessionOwner {
       .setEnableDecoderFallback(true)
     // Only the active deck handles audio focus (a crossfade's incoming deck takes it once the outgoing one stops).
     val player = ExoPlayer.Builder(context, renderers)
-      .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
+      .setMediaSourceFactory(DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(deck.policy))
       .setAudioAttributes(attributes(spoken), active == null)
       .setHandleAudioBecomingNoisy(true)
       .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -182,10 +185,14 @@ internal object AudioPlayback : SessionOwner {
       }
 
       override fun onPlayerError(error: PlaybackException) {
-        if (deck === active) failure = mediaFailureMessage((error.cause as? MediaHttpFailure)?.status ?: error.errorCode)
+        if (deck === active) {
+          val status = (error.cause as? MediaHttpFailure)?.status
+          failure = if (status == 404 || status == 410) notAvailableMessage() else mediaFailureMessage(status ?: error.errorCode)
+        }
       }
 
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        deck.policy.start()
         if (deck === active && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) advanced(player, mediaItem)
       }
     })
@@ -223,6 +230,7 @@ internal object AudioPlayback : SessionOwner {
     player.playWhenReady = false
     player.setMediaItem(item(id, uri), (start.coerceAtLeast(0.0) * 1000).toLong())
     player.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4f))
+    deck.policy.start()
     player.prepare()
     MediaSessionHub.claim(context, this)
     publish()
@@ -388,6 +396,7 @@ internal object AudioPlayback : SessionOwner {
     deck.player.playWhenReady = false
     deck.player.setMediaItem(item(id, uri), startMs)
     deck.player.setPlaybackSpeed(1f)
+    deck.policy.start()
     deck.player.prepare()
     crossfade = Crossfade(deck, id, uri, startMs, atUs, durationUs)
     armCrossfade()

@@ -22,7 +22,7 @@ const scratchRoot = existsSync(join(homedir(), '.scratch/tmp')) ? join(homedir()
     const run = Bun.spawn(['java', '-cp', [join(scratch, 'probe.jar'), runtime].filter(Boolean).join(':'), 'app.ether.vela.player.ProbeKt'], { stdout: 'pipe', stderr: 'pipe' });
     expect(await run.exited, await new Response(run.stderr).text()).toBe(0);
   } finally { await rm(scratch, { recursive: true, force: true }); }
-}, 60_000);
+}, 120_000);
 
 (compiler ? test : test.skip)('Android offline downloads resume, refuse and stay in their origin on the JVM', async () => {
   const scratch = await mkdtemp(join(scratchRoot, 'vela-android-downloads-'));

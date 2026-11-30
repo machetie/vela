@@ -11,6 +11,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.ProtocolException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.concurrent.atomic.AtomicLong
 
@@ -18,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong
  * `received` counts the media bytes read, as they arrive (the snapshot's loadProgress).
  * A `file:` URL opens only inside the downloads root (LocalMediaScope), never with the grant's headers. */
 internal class ScopedMediaDataSource(private val grant: MediaAccess?, private val received: AtomicLong? = null,
-  private val isOriginal: (Uri) -> Boolean = { false }) : BaseDataSource(true) {
+  private val isOriginal: (Uri) -> Boolean = { false }, private val responseTimeoutMs: Int = 15_000) : BaseDataSource(true) {
   private var connection: HttpURLConnection? = null
   private var local: RandomAccessFile? = null
   private var localUri: Uri? = null
@@ -39,7 +40,8 @@ internal class ScopedMediaDataSource(private val grant: MediaAccess?, private va
         val conn = (url.openConnection() as HttpURLConnection).also { connection = it }
         conn.instanceFollowRedirects = false
         conn.connectTimeout = 15_000
-        conn.readTimeout = 15_000
+        // Before the first byte only: a longer wait is for audio, where Ether may take a while to find a source.
+        conn.readTimeout = responseTimeoutMs
         conn.setRequestProperty("Accept-Encoding", "identity")
         // DataSpec headers are deliberately ignored: credentials enter only through the grant.
         if (authorized) grant?.headers(Uri.parse(url.toString()))?.forEach { (key, value) -> conn.setRequestProperty(key, value) }
@@ -58,7 +60,10 @@ internal class ScopedMediaDataSource(private val grant: MediaAccess?, private va
           continue
         }
         if (status !in 200..299) throw MediaHttpFailure(status,
-          originalLostResponse(status, conn.getHeaderField("X-Ether-Playback-Error")))
+          originalLostResponse(status, conn.getHeaderField("X-Ether-Playback-Error")),
+          retryAfterMillis(conn.getHeaderField("Retry-After")), conn.getHeaderField("X-Ether-Media-Error"))
+        // A stall in the middle of the body is still caught quickly (the platform may ignore this after connect).
+        if (responseTimeoutMs != 15_000) conn.readTimeout = 15_000
         if (status == 206) {
           val range = conn.getHeaderField("Content-Range")?.let { Regex("bytes (\\d+)-(\\d+)/(?:\\d+|\\*)").matchEntire(it) }
           if (range == null || range.groupValues[1].toLongOrNull() != dataSpec.position) throw IOException("Invalid media range response")
@@ -84,7 +89,10 @@ internal class ScopedMediaDataSource(private val grant: MediaAccess?, private va
     } catch (error: Exception) {
       close()
       // Never propagate URLConnection messages: they may contain a signed URL.
-      throw if (error is MediaHttpFailure) error else IOException("Media request failed")
+      // A timeout keeps its type, so the audio policy can tell "no answer yet" from a refusal.
+      throw if (error is MediaHttpFailure) error
+        else if (error is SocketTimeoutException) SocketTimeoutException("Media request timed out")
+        else IOException("Media request failed")
     }
   }
 
@@ -154,10 +162,11 @@ internal class ScopedMediaDataSource(private val grant: MediaAccess?, private va
   }
 
   class Factory(private val grant: MediaAccess?, private val received: AtomicLong? = null,
-    private val isOriginal: (Uri) -> Boolean = { false }) : DataSource.Factory {
-    override fun createDataSource(): DataSource = ScopedMediaDataSource(grant, received, isOriginal)
+    private val isOriginal: (Uri) -> Boolean = { false }, private val responseTimeoutMs: Int = 15_000) : DataSource.Factory {
+    override fun createDataSource(): DataSource = ScopedMediaDataSource(grant, received, isOriginal, responseTimeoutMs)
   }
 }
 
-internal class MediaHttpFailure(val status: Int, val originalLost: Boolean = false) : IOException("Media request refused ($status)")
+internal class MediaHttpFailure(val status: Int, val originalLost: Boolean = false,
+  val retryAfterMs: Long? = null, val mediaError: String? = null) : IOException("Media request refused ($status)")
 internal class OriginalLostFailure : EOFException("Incomplete original media response")

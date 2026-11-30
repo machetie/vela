@@ -197,7 +197,19 @@ fun main() {
       "/media/loop" -> "/media/loop"
       else -> null
     }
-    if (request.requestURI.path == "/media/refused") {
+    if (request.requestURI.path == "/media/preparing") {
+      request.responseHeaders.add("Retry-After", "3")
+      request.responseHeaders.add("X-Ether-Media-Error", "preparing")
+      request.sendResponseHeaders(503, -1)
+    } else if (request.requestURI.path == "/media/preparing-slow") {
+      request.responseHeaders.add("Retry-After", "600")
+      request.sendResponseHeaders(503, -1)
+    } else if (request.requestURI.path == "/media/preparing-bare") {
+      request.responseHeaders.add("Retry-After", "soon")
+      request.sendResponseHeaders(503, -1)
+    } else if (request.requestURI.path == "/media/gone") {
+      request.sendResponseHeaders(404, -1)
+    } else if (request.requestURI.path == "/media/refused") {
       request.sendResponseHeaders(403, -1)
     } else if (request.requestURI.path == "/media/original-lost") {
       request.responseHeaders.add("X-Ether-Playback-Error", "original_lost")
@@ -255,6 +267,11 @@ fun main() {
     check(read("/media/range", 3, 4) == "3456")
     check(runCatching { read("/media/bad-range", 3, 4) }.exceptionOrNull()?.message == "Media request failed")
     check((runCatching { read("/media/refused") }.exceptionOrNull() as MediaHttpFailure).status == 403)
+    val preparing = runCatching { read("/media/preparing") }.exceptionOrNull() as MediaHttpFailure
+    check(preparing.status == 503 && preparing.retryAfterMs == 3000L && preparing.mediaError == "preparing") { "$preparing" }
+    check((runCatching { read("/media/preparing-slow") }.exceptionOrNull() as MediaHttpFailure).retryAfterMs == 15_000L)
+    (runCatching { read("/media/preparing-bare") }.exceptionOrNull() as MediaHttpFailure).let { check(it.retryAfterMs == 2000L && it.mediaError == null) }
+    (runCatching { read("/media/gone") }.exceptionOrNull() as MediaHttpFailure).let { check(it.status == 404 && it.message == "Media request refused (404)") }
     check((runCatching { read("/media/original-lost") }.exceptionOrNull() as MediaHttpFailure).originalLost)
     for (original in listOf(true, false)) {
       val source = ScopedMediaDataSource(grant, isOriginal = { original })
@@ -281,6 +298,8 @@ fun main() {
     check(read("/outside") == "0123456789")
     check(seen.takeLast(2).all { it.second == null })
   } finally { server.stop(0); outside.stop(0) }
+  audioRetryRules()
+  slowFirstByte()
   localDownloads()
   println("Android recovery and scoped HTTP passed")
 }
@@ -360,4 +379,80 @@ private fun localDownloads() {
     LocalMedia.scope = null
     check(runCatching { ScopedMediaDataSource(null).open(DataSpec(Uri.parse("$base/server/viewer/title/media.mkv"))) }.isFailure)
   } finally { scratch.deleteRecursively() }
+}
+
+/** The audio player's wait-or-fail rules (AudioLoadPolicy applies them; the policy itself needs Media3). */
+private fun audioRetryRules() {
+  check(notAvailableMessage() == "Not available right now.")
+  check(audioRetryDelayMs(404, 2000, null, 0) == null)
+  check(audioRetryDelayMs(410, 2000, null, 0) == null)
+  for (status in listOf(401, 403, 400, 416)) check(audioRetryDelayMs(status, 2000, null, 0) == null) { "$status" }
+  check(audioRetryDelayMs(503, 2000, "preparing", 0) == 2000L)
+  check(audioRetryDelayMs(503, 2000, "preparation_pending", 10_000) == 2000L)
+  check(audioRetryDelayMs(503, 2000, "preparing", 89_000) == null)
+  check(audioRetryDelayMs(503, 2000, "preparing", 88_000) == 2000L)
+  check(audioRetryDelayMs(503, 3000, null, 0) == 3000L)
+  check(audioRetryDelayMs(429, 4000, null, 0) == 4000L)
+  check(audioRetryDelayMs(503, null, "preparing", 0) == 2000L)
+  check(audioRetryDelayMs(null, null, null, 10_000, timedOut = true) == 1000L)
+  check(audioRetryDelayMs(null, null, null, 90_000, timedOut = true) == null)
+  check(audioRetryDelayMs(500, null, null, 0) == AUDIO_RETRY_DEFAULT)
+  check(audioRetryDelayMs(503, null, null, 0) == AUDIO_RETRY_DEFAULT)
+  check(audioRetryDelayMs(408, null, null, 0) == AUDIO_RETRY_DEFAULT)
+  check(audioRetryDelayMs(null, null, null, 0) == AUDIO_RETRY_DEFAULT)
+  check(retryAfterMillis("3") == 3000L && retryAfterMillis(null) == 2000L && retryAfterMillis("0") == 1000L &&
+    retryAfterMillis("99") == 15_000L && retryAfterMillis("soon") == 2000L)
+}
+
+/** Ether can send nothing for 20 s: audio (60 s) waits it out, the 15 s default gives up; a stall in the body is another matter. */
+private fun slowFirstByte() {
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.executor = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).also { it.isDaemon = true } }
+  val origin = "http://127.0.0.1:${server.address.port}"
+  server.createContext("/") { request ->
+    try {
+      when (request.requestURI.path) {
+        "/slow" -> {
+          Thread.sleep(20_000)
+          request.sendResponseHeaders(200, 4)
+          request.responseBody.write("0123".toByteArray())
+        }
+        "/stall" -> {
+          // Headers and half the body at once, then 22 s of nothing.
+          request.sendResponseHeaders(200, 10)
+          request.responseBody.write("01234".toByteArray())
+          request.responseBody.flush()
+          Thread.sleep(22_000)
+          request.responseBody.write("56789".toByteArray())
+        }
+      }
+    } catch (_: Exception) { }
+    request.close()
+  }
+  server.start()
+  val results = java.util.concurrent.ConcurrentHashMap<String, String>()
+  fun drain(name: String, path: String, timeoutMs: Int) = Thread {
+    val started = System.nanoTime()
+    val source = ScopedMediaDataSource(null, responseTimeoutMs = timeoutMs)
+    val outcome = try {
+      source.open(DataSpec(Uri.parse(origin + path)))
+      val bytes = ByteArray(16)
+      var total = 0
+      while (true) { val n = source.read(bytes, 0, bytes.size); if (n < 0) break; total += n }
+      "ok:$total"
+    } catch (error: Exception) { "${error.javaClass.simpleName}:${error.message}" } finally { source.close() }
+    results[name] = outcome + "@" + (System.nanoTime() - started) / 1_000_000_000 + "s"
+  }.also { it.start() }
+  try {
+    val threads = listOf(drain("audio", "/slow", 60_000), drain("default", "/slow", 15_000), drain("stall", "/stall", 60_000))
+    threads.forEach { it.join() }
+    println("slow first byte: $results")
+    check(results["audio"]!!.startsWith("ok:4@")) { "60 s audio timeout: ${results["audio"]}" }
+    check(results["default"]!!.startsWith("SocketTimeoutException:Media request timed out@")) { "15 s default: ${results["default"]}" }
+    val stalled = results["stall"]!!
+    // Whether the platform honours a read timeout set after connect decides which: the JVM's HttpURLConnection
+    // does not, so the stall ends when the server resumes. The result is printed for the record.
+    check(stalled.startsWith("ok:10@") || stalled.startsWith("IOException:Media read failed@")) { "mid-body stall: $stalled" }
+    println("mid-body read timeout reset after connect took effect: ${stalled.startsWith("IOException")}")
+  } finally { server.stop(0) }
 }
