@@ -3,7 +3,7 @@ name: Android phone APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, ci-apk, dex-text-scaling]
+    branches: [main, dex-text-scaling]
 
 permissions:
   contents: read
