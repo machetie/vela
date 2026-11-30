@@ -62,8 +62,8 @@ internal class ScopedMediaDataSource(private val grant: MediaAccess?, private va
         if (status !in 200..299) throw MediaHttpFailure(status,
           originalLostResponse(status, conn.getHeaderField("X-Ether-Playback-Error")),
           retryAfterMillis(conn.getHeaderField("Retry-After")), conn.getHeaderField("X-Ether-Media-Error"))
-        // A stall in the middle of the body is still caught quickly (the platform may ignore this after connect).
-        if (responseTimeoutMs != 15_000) conn.readTimeout = 15_000
+        // The longer timeout stays for the body too: HttpURLConnection ignores a readTimeout set after connect (JVM probe),
+        // so a mid-body stall waits up to responseTimeoutMs; ExoPlayer's buffering covers it.
         if (status == 206) {
           val range = conn.getHeaderField("Content-Range")?.let { Regex("bytes (\\d+)-(\\d+)/(?:\\d+|\\*)").matchEntire(it) }
           if (range == null || range.groupValues[1].toLongOrNull() != dataSpec.position) throw IOException("Invalid media range response")

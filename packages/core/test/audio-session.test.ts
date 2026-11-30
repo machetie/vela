@@ -69,7 +69,7 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
   const playback = new Playback(box, session as unknown as Session, () => {}, () => {});
   const audio = new Audio(box, session as unknown as Session, playback, () => 0);
   const listeners = new Set<(event: AudioEngineEvent) => void>();
-  let position = 0, playing = false, noted = '';
+  let position = 0, playing = false, noted = '', failed = '';
   const engine: AudioEngine = {
     load(url, start) { loads.push(url); position = start; },
     play() { playing = true; for (const l of listeners) l('playing'); },
@@ -80,7 +80,7 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
     position: () => position,
     duration: () => 200,
     buffered: () => [],
-    error: () => '',
+    error: () => failed,
     note: () => noted,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
@@ -96,7 +96,8 @@ function harness({ eagerPause = false, answer }: { eagerPause?: boolean; answer?
   /** The engine's own events, and its note (why a load is slow). */
   const emit = (event: AudioEngineEvent) => { for (const l of listeners) l(event); };
   const note = (text: string) => { noted = text; emit('note'); };
-  return { audio, box, playback, emit, note, starts, stops, loads, lost, play, end, isPlaying: () => playing, position: () => position };
+  const fail = (text: string) => { failed = text; emit('error'); };
+  return { audio, box, playback, emit, note, fail, starts, stops, loads, lost, play, end, isPlaying: () => playing, position: () => position };
 }
 
 const track = (id: string) => ({ id, kind: 'episode', name: id, durationSeconds: 200 } as unknown as Card);
@@ -448,4 +449,19 @@ test('progress reports playing only while the phase is playing', async () => {
   h.emit('error');
   expect(h.box.get().audio.phase).toBe('failed');
   expect(report()).toEqual([]);
+});
+
+test('a 404 from the native player fails the item with its words as the reason, and starts nothing new', async () => {
+  const h = harness();
+  h.audio.play({ items: [track('t1'), track('t2')], index: 0 });
+  await settle();
+  await h.play(2);
+  h.fail('Not available right now.');
+  await settle();
+  const audio = h.box.get().audio;
+  expect(audio.phase).toBe('failed');
+  expect(audio.error).toBe('Not available right now.');
+  // The failed bar and player show `reason`, so the words must be there.
+  expect(audio.reason).toBe('Not available right now.');
+  expect(h.starts).toEqual(['t1']);
 });

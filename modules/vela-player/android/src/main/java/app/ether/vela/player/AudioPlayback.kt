@@ -215,7 +215,6 @@ internal object AudioPlayback : SessionOwner {
       }
 
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        deck.policy.start()
         if (deck === active && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) advanced(player, mediaItem)
       }
     })
@@ -255,7 +254,6 @@ internal object AudioPlayback : SessionOwner {
     player.playWhenReady = false
     player.setMediaItem(item(id, uri), (start.coerceAtLeast(0.0) * 1000).toLong())
     player.setPlaybackSpeed(rate.toFloat().coerceIn(0.25f, 4f))
-    deck.policy.start()
     player.prepare()
     main.postDelayed(slow, SLOW_START_MS)
     MediaSessionHub.claim(context, this)
@@ -423,7 +421,6 @@ internal object AudioPlayback : SessionOwner {
     deck.player.playWhenReady = false
     deck.player.setMediaItem(item(id, uri), startMs)
     deck.player.setPlaybackSpeed(1f)
-    deck.policy.start()
     deck.player.prepare()
     crossfade = Crossfade(deck, id, uri, startMs, atUs, durationUs)
     armCrossfade()

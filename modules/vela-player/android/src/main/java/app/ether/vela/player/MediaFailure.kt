@@ -39,6 +39,17 @@ internal fun audioRetryDelayMs(status: Int?, retryAfterMs: Long?, mediaError: St
   return AUDIO_RETRY_DEFAULT
 }
 
+/**
+ * When the load that is failing began, for the 90 s budget: `known` (from its first error) or else now minus how
+ * long this attempt ran. Each loadable has its own clock, so a track that played for minutes, or a preloaded next
+ * track, gets a full budget when its own load fails.
+ */
+internal fun audioLoadStartMs(known: Long?, nowMs: Long, loadDurationMs: Long): Long =
+  known ?: (nowMs - loadDurationMs.coerceAtLeast(0))
+
+/** The default policy's few quick retries: `defaultErrors` counts this load's errors that were not waits, this one included. */
+internal fun audioDefaultRetryAllowed(defaultErrors: Int, maxRetries: Int = 3): Boolean = defaultErrors <= maxRetries
+
 internal fun originalLostResponse(status: Int, marker: String?) =
   status == 409 && marker == "original_lost"
 

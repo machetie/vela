@@ -400,6 +400,25 @@ private fun audioRetryRules() {
   check(audioRetryDelayMs(503, null, null, 0) == AUDIO_RETRY_DEFAULT)
   check(audioRetryDelayMs(408, null, null, 0) == AUDIO_RETRY_DEFAULT)
   check(audioRetryDelayMs(null, null, null, 0) == AUDIO_RETRY_DEFAULT)
+  // The 90 s budget runs from when the failing load began.
+  // 1. A track that played for 5 minutes and then times out opening again: a fresh load, 15 s old, still waits.
+  val fresh = audioLoadStartMs(null, 400_000, 15_000)
+  check(fresh == 385_000L)
+  check(audioRetryDelayMs(null, null, null, 400_000 - fresh, timedOut = true) == 1000L)
+  // 2. A preloaded next track failing while the current one is far into its play has its own clock.
+  val preload = audioLoadStartMs(null, 500_000, 2_000)
+  check(audioRetryDelayMs(503, 2000, "preparing", 500_000 - preload) == 2000L)
+  // 3. One 60 s timeout, then waits: the clock keeps the first start, so the total stops at about 90 s.
+  var now = 1_000_000L
+  val started = audioLoadStartMs(null, now, 60_000)
+  var waits = 0
+  while (true) {
+    val d = audioRetryDelayMs(null, null, null, now - audioLoadStartMs(started, now, 0), timedOut = true) ?: break
+    now += d; waits++
+  }
+  check(now - started in 89_000L..91_000L && waits in 25..31) { "${now - started} $waits" }
+  // Plain errors keep the default retries however many waits came before: counted apart.
+  check((1..3).all { audioDefaultRetryAllowed(it) } && !audioDefaultRetryAllowed(4))
   check(retryAfterMillis("3") == 3000L && retryAfterMillis(null) == 2000L && retryAfterMillis("0") == 1000L &&
     retryAfterMillis("99") == 15_000L && retryAfterMillis("soon") == 2000L)
 }

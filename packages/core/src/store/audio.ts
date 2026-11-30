@@ -15,6 +15,9 @@ import type { VelaState } from './index';
 import { AWAKE, holdsNext, sleepDue, sleepFrom, type Sleep, type SleepMode } from '../sleep';
 import { noPlayableCopy, refusalWords } from './start-retry';
 
+/** What the native Android player says when Ether has no copy of a track (404/410): final, shown as is. */
+export const NOT_AVAILABLE = 'Not available right now.';
+
 export type AudioEngineEvent = 'time' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error' | 'duration' | 'advanced' | 'note';
 
 /** The item an engine readies to play straight after the current one (gapless playback). `gain` is its
@@ -740,13 +743,15 @@ export class Audio {
       case 'error':
         // With the next item prepared, the playing item's session may have ended under it (a server with
         // one session per device): play on from where it was, on a new session, once.
-        if (this.prepared?.plan && this.retried !== this.itemKey()) {
+        // Not after a refusal (the native player's 404/410 words): the server has no copy, a new session cannot help.
+        if (this.prepared?.plan && this.retried !== this.itemKey() && engine.error() !== NOT_AVAILABLE) {
           this.retried = this.itemKey();
           this.forget();
           void this.load(position);
           break;
         }
-        this.patch({ phase: 'failed', error: engine.error() || 'Playback failed' });
+        // The player's own words ("Not available right now.") are what the failed bar and player show, as `reason`.
+        this.patch({ phase: 'failed', error: engine.error() || 'Playback failed', ...(engine.error() === NOT_AVAILABLE ? { reason: NOT_AVAILABLE } : {}) });
         break;
       case 'note': {
         const note = engine.note?.() ?? '';
