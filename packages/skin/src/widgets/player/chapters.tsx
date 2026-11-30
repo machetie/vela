@@ -1,6 +1,7 @@
 // Chapters as a strip over the timeline: one card per chapter with its start time and name,
 // the one playing marked and filling as it plays. Choosing a card seeks to its start. The
 // strip opens on the chapter playing (on TV, with focus on it).
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { FocusPressable as Pressable } from '../../focus';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -108,7 +109,7 @@ function ChapterCard({ look, chapter, width, playing, played, disabled, onPress 
         transform: [{ scale: lit && !look.still ? 1.05 : 1 }],
       }}
     >
-      <Text
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
         style={[
           look.text(11, 650, lit ? look.inkInverse : playing ? look.accent : look.inkQuiet),
           { fontVariant: ['tabular-nums'] },
@@ -116,7 +117,7 @@ function ChapterCard({ look, chapter, width, playing, played, disabled, onPress 
       >
         {timecode(chapter.seconds)}
       </Text>
-      <Text numberOfLines={1} style={look.text(14, 550, lit ? look.inkInverse : look.ink)}>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={look.text(14, 550, lit ? look.inkInverse : look.ink)}>
         {chapter.name}
       </Text>
       {playing ? (

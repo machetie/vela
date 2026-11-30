@@ -1,5 +1,6 @@
 // This device's render tier (packages/skin device-tier.ts), read once: what the device is does not change
-// while the app runs. `lite` is a lighter render of the same look for TV hardware that cannot keep up.
+// while the app runs (a Samsung DeX dock changes the screen size, not the hardware, so the tier is deliberately
+// not re-chosen on a dimensions change). `lite` is a lighter render of the same look for TV hardware that cannot keep up.
 import { Dimensions, PixelRatio, Platform } from 'react-native';
 import { deviceProfile } from '@vela/player';
 import { deviceFacts, renderTier, setLiteRender, type RenderTier } from '@vela/skin/src/device-tier';

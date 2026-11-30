@@ -3,6 +3,7 @@
 // and a failure card when playback cannot go on: what happened in the server's or engine's
 // words (all streams in use, a refusal, a decoder failure), with Try again and Close, and on a
 // channel, channel up and down so the viewer can zap away.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { FocusPressable as Pressable } from '../../focus';
 import { BlurView } from 'expo-blur';
 import { useState, type ReactNode } from 'react';
@@ -56,9 +57,9 @@ export function Status({ look, failed, waiting, waitingLabel, retrying, onRetry,
       <Spinner look={look} size={look.size(look.small ? 52 : 64)} label={retrying ? heading : waitingLabel} />
       {retrying ? (
         <View accessibilityLiveRegion="polite" testID={preparing ? 'player-preparing' : 'player-retrying'} style={{ alignItems: 'center', gap: look.size(6) }}>
-          <Text style={[look.text(16, 600, look.ink), { textAlign: 'center' }]}>{heading}</Text>
+          <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(16, 600, look.ink), { textAlign: 'center' }]}>{heading}</Text>
           {retrying.message && !preparing ? (
-            <Text style={[look.text(13, 400, look.inkSecondary), { textAlign: 'center', lineHeight: look.size(20) }]}>{retrying.message}</Text>
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(13, 400, look.inkSecondary), { textAlign: 'center', lineHeight: look.size(20) }]}>{retrying.message}</Text>
           ) : null}
         </View>
       ) : null}
@@ -102,11 +103,11 @@ function FailureCard({
       <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: look.glass }]} />
       <PlayerIcon name={failed.unreleased ? 'clock' : 'alert'} size={look.size(26)} color={look.accent} />
-      <Text accessibilityRole="header" style={[look.display(30), { textAlign: 'center' }]}>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} accessibilityRole="header" style={[look.display(30), { textAlign: 'center' }]}>
         {msg(failed.unreleased ? 'release.notOutYet' : 'ui.playbackInterrupted')}
       </Text>
       {failed.message ? (
-        <Text style={[look.text(14, 400, look.inkSecondary), { textAlign: 'center', lineHeight: look.size(22) }]}>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(14, 400, look.inkSecondary), { textAlign: 'center', lineHeight: look.size(22) }]}>
           {failed.message}
         </Text>
       ) : null}
@@ -179,7 +180,7 @@ function Pill({ look, label, icon, primary, preferred, onPress, testID }: PillPr
       {icon ? (
         <PlayerIcon name={icon} size={look.size(20)} color={filled ? look.inkInverse : look.ink} />
       ) : (
-        <Text style={look.text(14, 600, filled ? look.inkInverse : look.ink)}>{label}</Text>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={look.text(14, 600, filled ? look.inkInverse : look.ink)}>{label}</Text>
       )}
     </Pressable>
   );

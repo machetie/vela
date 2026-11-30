@@ -1,6 +1,7 @@
 // The music app's pieces in the document's `ui` look: tiles with a play button that rises on
 // hover, shelves, the heart, the big play button, a byline whose names open their pages.
 import { joinMeta } from '../../meta-line';
+import { pointerProps } from '../../pointer';
 import { Image } from 'expo-image';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type ComponentRef } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TVFocusGuideView, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
@@ -48,7 +49,7 @@ export const FocusScope = createContext('');
 
 export function useHover(): [boolean, object] {
   const [hover, setHover] = useState(false);
-  return [hover, web ? { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) } : {}];
+  return [hover, web ? { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) } : pointerProps];
 }
 
 /**

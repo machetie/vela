@@ -1,0 +1,114 @@
+name: Android phone APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-apk, dex-text-scaling]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VELA_ANDROID_ABI: arm64-v8a
+  NDK_VERSION: 27.1.12297006
+
+jobs:
+  apk:
+    name: Build arm64 phone APK (Vela DeX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Android SDK, NDK and CMake
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "cmake;3.22.1" "platform-tools"
+          sudo apt-get update -qq && sudo apt-get install -y -qq meson ninja-build pkg-config
+
+      - name: Native libraries cache
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.scratch/vela-build/media3
+            ~/.scratch/vela-build/dovi
+            ~/.scratch/vela-build/ass
+            ~/.scratch/vela-build/rust
+          key: native-arm64-${{ hashFiles('modules/vela-player/android/*/build.sh') }}
+
+      - name: Build native libraries (arm64-v8a only)
+        run: |
+          for s in ffmpeg dovi ass; do
+            sed -i 's/for abi in armeabi-v7a arm64-v8a x86_64/for abi in arm64-v8a/' modules/vela-player/android/$s/build.sh
+            sed -i 's/--target aarch64-linux-android --target armv7-linux-androideabi --target x86_64-linux-android/--target aarch64-linux-android/' modules/vela-player/android/$s/build.sh
+            bash modules/vela-player/android/$s/build.sh
+          done
+          git checkout -- modules/vela-player/android
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Side-by-side identity (CI only)
+        run: |
+          cd apps/vela
+          jq '.expo.name="Vela DeX" | .expo.android.package="app.ether.vela.dex"' app.json > app.json.new
+          mv app.json.new app.json
+          echo "VERSION=$(jq -r .expo.version app.json)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.scratch/vela-build/*/gradle-home/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('bun.lock', 'modules/vela-player/android/build.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Restrict Gradle ABI filters to arm64 (CI only)
+        run: sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64'/abiFilters 'arm64-v8a'/" modules/vela-player/android/build.gradle
+
+      - name: Build release APK
+        run: tools/android-tv.sh --prebuild --phone --no-install
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+
+      - name: Locate APK
+        run: |
+          apk=$(find ~/.scratch/vela-build -path '*outputs/apk/release/app-release.apk' | head -1)
+          test -n "$apk"
+          mkdir -p out && cp "$apk" "out/Vela-DeX-${VERSION}-arm64.apk"
+          ls -l out
+
+      - name: Show Gradle log tail on failure
+        if: failure()
+        run: tail -n 120 ~/.scratch/vela-build/*/android-gradle.log || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vela-DeX-${{ env.VERSION }}-arm64
+          path: out/*.apk
+          if-no-files-found: error

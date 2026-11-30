@@ -6,6 +6,7 @@
 // Page Down a minute, Home and End go to the start and the end. A bubble over the thumb shows the
 // target time and, once a session offers trickplay, its frame: while dragging, and on TV while the
 // remote steps and until the picture gets there.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import type { TrickplayFrame } from '@vela/core';
 import { FocusPressable as Pressable } from '../../focus';
 import { Image } from 'expo-image';
@@ -293,7 +294,7 @@ export function Scrubber({ look, view, disabled, onSeek, onActive, thumbnail, pr
             </View>
           ) : null}
           {preview !== null ? (
-            <Text
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
               style={[
                 look.text(13, 600),
                 {

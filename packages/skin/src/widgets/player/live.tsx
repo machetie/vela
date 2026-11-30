@@ -4,6 +4,7 @@
 // fallen behind) with the same buttons as every other control. The mini guide shows while a
 // channel is being dialled, and the remote's channel keys flick channels. The delivery rule and
 // the flicking come from the live TV widgets (widgets/guide); this only places them.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { MOTION, Presence, useLast } from '../../presence';
@@ -237,7 +238,7 @@ export function LiveMark({ look, watch, onLeave }: { look: PlayerLook; watch: Li
       style={{ flexDirection: 'row', alignItems: 'center', gap: look.size(7), paddingHorizontal: look.size(10) }}
     >
       <View style={{ width: look.size(8), height: look.size(8), borderRadius: look.size(4), backgroundColor: look.live }} />
-      <Text style={[look.text(12, 700, look.ink), { letterSpacing: look.size(1.2) }]}>{msg('live.liveBadge')}</Text>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(12, 700, look.ink), { letterSpacing: look.size(1.2) }]}>{msg('live.liveBadge')}</Text>
     </View>
   );
 }
@@ -250,7 +251,7 @@ export function LiveStatusLine({ look, watch }: { look: PlayerLook; watch: LiveW
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: look.size(10) }}>
       <View accessibilityLiveRegion="polite" testID="player-live-status" style={{ flexShrink: 1 }}>
-        <Text numberOfLines={1} style={[look.text(13, 500, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={[look.text(13, 500, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>
           {watch.notices.join(' · ')}
         </Text>
       </View>
@@ -293,7 +294,7 @@ export function LiveNotice({ look, watch, lift = 0 }: { look: PlayerLook; watch:
       }}
     >
       <View style={{ width: look.size(8), height: look.size(8), borderRadius: look.size(4), backgroundColor: look.live }} />
-      <Text numberOfLines={1} style={[look.text(13, 500, look.inkSecondary), { flexShrink: 1, fontVariant: ['tabular-nums'] }]}>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={[look.text(13, 500, look.inkSecondary), { flexShrink: 1, fontVariant: ['tabular-nums'] }]}>
         {notice}
       </Text>
     </View>

@@ -1,5 +1,6 @@
 // A control's menu: a compact glass panel over the control bar with the menu's name above a
 // radio list. On TV focus starts on the active choice and stays inside until the menu closes.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { FocusPressable as Pressable } from '../../focus';
 import { BlurView } from 'expo-blur';
 import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode, type RefObject, type ComponentRef } from 'react';
@@ -96,7 +97,7 @@ export function MenuPanel({
     >
       <BlurView intensity={70} tint="dark" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: look.popover }]} />
-      <Text
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
         style={[
           look.text(11, 650, look.inkQuiet),
           {
@@ -141,7 +142,7 @@ export function MenuAction({ look, icon, label, disabled, onPress, testID }: {
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} testID={testID}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12, opacity: disabled ? 0.35 : 1 }}>
       <PlayerIcon name={icon} size={20} color={look.ink} />
-      <Text style={[look.text(14), { flex: 1 }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(14), { flex: 1 }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -203,11 +204,11 @@ export function ChoiceRow({ look, name, detail, selected, pending, enabled, onCh
           <PlayerIcon name="check" size={look.size(14)} color={lit ? look.inkInverse : look.accent} />
         ) : null}
       </View>
-      <Text numberOfLines={1} style={[look.text(14, selected ? 650 : 500, ink), { flex: 1, minWidth: 0 }]}>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={[look.text(14, selected ? 650 : 500, ink), { flex: 1, minWidth: 0 }]}>
         {name}
       </Text>
       {detail ? (
-        <Text
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
           numberOfLines={enabled ? 1 : undefined}
           style={[
             look.text(12, 400, lit ? look.inkInverse : look.inkQuiet),
@@ -258,13 +259,13 @@ export function VersionChoiceRow({ look, name, chips, status, selected, pending,
         {pending ? <Spinner look={look} size={look.size(14)} /> : selected ? <PlayerIcon name="check" size={look.size(14)} color={lit ? look.inkInverse : look.accent} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: look.size(6) }}>
-        <Text style={[look.text(14, selected ? 650 : 550, ink), { flexShrink: 1 }]}>{name}</Text>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(14, selected ? 650 : 550, ink), { flexShrink: 1 }]}>{name}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: look.size(5) }}>
-          {chips.map(chip => <Text key={chip} style={[look.text(10, 600, lit ? look.inkInverse : look.inkQuiet), {
+          {chips.map(chip => <Text maxFontSizeMultiplier={CHROME_FONT_CAP} key={chip} style={[look.text(10, 600, lit ? look.inkInverse : look.inkQuiet), {
             paddingHorizontal: look.size(6), paddingVertical: look.size(2), borderRadius: look.size(6),
             backgroundColor: lit ? 'transparent' : look.control,
           }]}>{chip}</Text>)}
-          {status ? <Text style={[look.text(11, 400, lit ? look.inkInverse : look.inkQuiet), { flexShrink: 1 }]}>{status}</Text> : null}
+          {status ? <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(11, 400, lit ? look.inkInverse : look.inkQuiet), { flexShrink: 1 }]}>{status}</Text> : null}
         </View>
       </View>
     </Pressable>
@@ -277,7 +278,7 @@ export function MenuHeading({ look, text, sticky }: { look: PlayerLook; text: st
     ? ({ position: 'sticky', top: 0, zIndex: 2 } as unknown as TextStyle)
     : undefined;
   return (
-    <Text
+    <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
       accessibilityRole={sticky ? 'header' : undefined}
       aria-level={sticky ? 3 : undefined}
       style={[
@@ -329,7 +330,7 @@ interface Segments {
 export function SegmentRow({ look, name, options, current, enabled, onPick }: Segments) {
   return (
     <View style={{ gap: look.size(6), paddingHorizontal: look.size(12), paddingVertical: look.size(6) }}>
-      <Text style={look.text(12, 400, look.inkQuiet)}>{name}</Text>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={look.text(12, 400, look.inkQuiet)}>{name}</Text>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={name}
@@ -387,7 +388,7 @@ function Segment({
         outlineWidth: focus && !look.tv ? 2 : 0,
       }}
     >
-      <Text numberOfLines={1} style={look.text(12, 600, filled ? look.inkInverse : look.ink)}>
+      <Text maxFontSizeMultiplier={CHROME_FONT_CAP} numberOfLines={1} style={look.text(12, 600, filled ? look.inkInverse : look.ink)}>
         {label}
       </Text>
     </Pressable>

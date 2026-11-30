@@ -8,7 +8,7 @@ import type { SkinDocument } from '../../../packages/protocol/skin';
 import { usePathname } from 'expo-router';
 import { router } from './router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, useWindowDimensions } from 'react-native';
+import { AppState, Dimensions, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createVela, stopSessionsOnPageHide, type Vela as Store, type VelaState } from '@vela/core';
 import { VelaProvider as StoreProvider, useVelaState } from '@vela/core/react';
@@ -46,7 +46,7 @@ import {
 // A lab or development build (a pinned server on a device, start routes, or __DEV__) never starts
 // playback with sound: it may open a channel or multiview on launch on a shared TV.
 setQuietPlayback(__DEV__ || !!config.startRoutes || (Platform.OS !== 'web' && !!config.server));
-import { aboutApp, listenWebHandoff, platform } from './data/platform';
+import { aboutApp, listenWebHandoff, platform, screenArtWidth } from './data/platform';
 import { APP_FONTS, assetSource, DOCUMENTS, initialDocument } from './documents';
 import { preferences } from './data/preferences';
 
@@ -170,6 +170,12 @@ export function VelaProvider({ children }: { children: ReactNode }) {
         if (signedIn) router.replace((previewReturnPath() ?? '/') as never);
       });
     });
+  }, [store]);
+  // The screen's size or density changes while the app runs (Samsung DeX docking, a display switch):
+  // artwork is fetched for the new width. The render tier stays what it was at launch (render-tier.ts).
+  useEffect(() => {
+    const subscription = Dimensions.addEventListener('change', () => store.setArtWidth(screenArtWidth()));
+    return () => subscription.remove();
   }, [store]);
   usePreviewReload(store);
   const hostPreviewUrl = previewHostUrl();

@@ -2,6 +2,7 @@
 // what is playing) and the bottom bar (a refused command, the chapter strip, the timeline,
 // the clock, then icon transport and the screening controls with their menus). Both slide
 // and fade with the chrome's visibility.
+import { CHROME_FONT_CAP } from '../chrome-text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Text, View, type ViewStyle } from 'react-native';
@@ -102,12 +103,12 @@ export const TopBar = memo(function TopBar({ look, title, visible, bleed, onClos
             testID="player-close"
           />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
               style={[look.text(10, 650, look.inkQuiet), { letterSpacing: look.size(1.4), textTransform: 'uppercase' }]}
             >
               {msg('ui.nowPlaying')}
             </Text>
-            <Text
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
               numberOfLines={1}
               style={[
                 look.display(look.small ? 24 : 34),
@@ -181,7 +182,7 @@ export function BottomBar(props: BottomProps) {
           }}
         >
           {state.actionError && !state.failure ? (
-            <Text accessibilityRole="alert" style={look.text(13, 500, look.accent)}>
+            <Text maxFontSizeMultiplier={CHROME_FONT_CAP} accessibilityRole="alert" style={look.text(13, 500, look.accent)}>
               {state.actionError}
             </Text>
           ) : null}
@@ -230,8 +231,8 @@ function Timeline({ look, state, view, blocked, seek, onActive, visible, reveal,
         thumbnail={state.thumbnail}
       />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>{view.elapsed}</Text>
-        <Text style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>{view.remaining}</Text>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>{view.elapsed}</Text>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>{view.remaining}</Text>
       </View>
     </View>
   );
@@ -262,10 +263,10 @@ function LiveTimeline({ look, state, view, blocked, seek, onActive, visible, rev
         live={{ label: seconds => time(startsAt + seconds * 1000), color: look.live, atEdge: !window.delayed && !window.startOver }}
       />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} style={[look.text(12, 400, look.inkSecondary), { fontVariant: ['tabular-nums'] }]}>
           {live.archive === 'startOver' ? msg('catchUp.startOver') + ' · ' + time(startsAt) : time(startsAt)}
         </Text>
-        <Text testID="player-live-edge-time" style={[look.text(12, window.delayed ? 600 : 700, window.delayed ? look.ink : look.live), { fontVariant: ['tabular-nums'] }]}>
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP} testID="player-live-edge-time" style={[look.text(12, window.delayed ? 600 : 700, window.delayed ? look.ink : look.live), { fontVariant: ['tabular-nums'] }]}>
           {time(live.windowEdgeAt)} · {msg('data.live')}
         </Text>
       </View>
@@ -424,7 +425,7 @@ function Controls(props: BottomProps) {
       {volume}
       {timeline && live.archive !== 'catchUp' ? null : <LiveMark look={look} watch={live} onLeave={() => focusLater(toggleRef)} />}
       <View style={cluster}>
-        <Text
+        <Text maxFontSizeMultiplier={CHROME_FONT_CAP}
           numberOfLines={1}
           testID="player-quality"
           style={[
