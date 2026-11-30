@@ -7,6 +7,7 @@ import type { Focusable } from '../../escape';
 import { BlurView } from 'expo-blur';
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref, type ComponentRef } from 'react';
 import { Platform, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { APP_TEXT_SCALING } from '../chrome-text';
 import { useAuthLayout } from '../auth/layout-context';
 import { TextField } from './text-field';
 import { ownKeyboard, RETURN_FOCUS_MS, TvKeyboard } from './tv-keyboard';
@@ -77,7 +78,7 @@ export function Words({
 }) {
   const look = useLook();
   return (
-    <Text style={[look.text(rows), style]} numberOfLines={lines} ellipsizeMode={lines ? 'tail' : undefined} {...a11y}>
+    <Text {...APP_TEXT_SCALING} style={[look.text(rows), style]} numberOfLines={lines} ellipsizeMode={lines ? 'tail' : undefined} {...a11y}>
       {children}
     </Text>
   );

@@ -32,6 +32,7 @@ import type { ComponentRef, ComponentType } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, Fragment, memo, cloneElement, startTransition, createContext, forwardRef, use, useImperativeHandle, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, useLayoutEffect, type ReactElement, type ReactNode } from 'react';
 import { Animated as RNAnimated, DeviceEventEmitter, Dimensions, findNodeHandle, Platform, Pressable, RefreshControl, StyleSheet, Text, TVFocusGuideView, View, type GestureResponderEvent, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type TextStyle, type ViewStyle } from 'react-native';
+import { APP_TEXT_SCALING } from './widgets/chrome-text';
 import Animated from 'react-native-reanimated';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Viewport } from './css';
@@ -1948,7 +1949,7 @@ function TextNode({ node, ctx }: { node: Extract<RNode, { kind: 'text' }>; ctx: 
   if (fx.hidden) return null;
   const value = fill(node.text, ctx, env);
   const presentation = labelContent && !node.role ? { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, ...(web ? { 'aria-hidden': true } : {}) } : {};
-  const lines = { numberOfLines: drawn.numberOfLines, ellipsizeMode: drawn.ellipsize ? ('tail' as const) : undefined };
+  const lines = { numberOfLines: drawn.numberOfLines, ellipsizeMode: drawn.ellipsize ? ('tail' as const) : undefined, ...APP_TEXT_SCALING };
   if (node.summary && (env.route === 'title' || env.route === 'person')) {
     return <ExpandableSummary key={env.entry} value={value} lines={drawn.numberOfLines ?? 3}
       style={style as ViewStyle} textStyle={drawn.style} />;
@@ -1969,7 +1970,7 @@ function TextNode({ node, ctx }: { node: Extract<RNode, { kind: 'text' }>; ctx: 
   // Renderer 20: inline runs, each a nested text with its own rows over the line's.
   const spans = node.spans?.filter(span => holds(span.when, ctx, env)).map((span, i) => {
     const rows = filled(span.style, ctx, env, false);
-    return <Text key={i} style={textStyle({ ...text.rows, ...rows }, measure(viewport, text.fontSize)).style}>{fill(span.text, ctx, env)}</Text>;
+    return <Text key={i} {...APP_TEXT_SCALING} style={textStyle({ ...text.rows, ...rows }, measure(viewport, text.fontSize)).style}>{fill(span.text, ctx, env)}</Text>;
   });
   return (
     <Line style={[drawn.style, style as TextStyle, centredBox(own, text.rows, style), tightLine(drawn.style, style, text.fontSize)]} {...lines} {...a11yProps(node, ctx, env)} {...presentation}>

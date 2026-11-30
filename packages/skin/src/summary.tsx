@@ -3,6 +3,7 @@
 import { msg } from '@vela/core';
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, Text, TVTextScrollView, View, type ScrollViewProps, type TextStyle, type ViewStyle } from 'react-native';
+import { APP_TEXT_SCALING } from './widgets/chrome-text';
 import Animated from 'react-native-reanimated';
 import type { Focusable } from './escape';
 import { FocusPressable } from './focus';
@@ -56,13 +57,13 @@ export function ExpandableSummary({ value, lines, style, textStyle }: {
     return () => document.removeEventListener('keydown', onKey, true);
   }, [open, close]);
 
-  const copy = <Text testID="detail-summary-text" style={textStyle} numberOfLines={lines} ellipsizeMode="tail"
+  const copy = <Text testID="detail-summary-text" {...APP_TEXT_SCALING} style={textStyle} numberOfLines={lines} ellipsizeMode="tail"
     onLayout={web ? event => size('clipped', event.nativeEvent.layout.height) : undefined}>{value}</Text>;
   return (
     <Animated.View style={style}>
       <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 0, overflow: 'hidden', opacity: 0 }}>
-        <Text style={textStyle} onLayout={web ? event => size('full', event.nativeEvent.layout.height) : undefined}
+        <Text {...APP_TEXT_SCALING} style={textStyle} onLayout={web ? event => size('full', event.nativeEvent.layout.height) : undefined}
           onTextLayout={web ? undefined : event => setNativeLines(event.nativeEvent.lines.length)}>{value}</Text>
       </View>
       {truncated ? (
